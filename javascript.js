@@ -2049,7 +2049,7 @@ function getFacilitiesContent() {
                 html += `<p>選択1: <span id="mix1">なし</span> | 選択2: <span id="mix2">なし</span></p>`;
                 html += `<button id="mixBtn" onclick="performAlchemy()" disabled>混合</button><ul>`;
                 gameState.inventory.forEach((it, i) => {
-                    if (it.type !== 'potion' && !it.stat && it.type !== 'consumable' && it.type !== 'material') {
+                    if (it.type !== 'potion' && !it.stat && it.type !== 'consumable') {
                         html += `<li>${it.name} <button onclick="selectMix(1,${i})">選択1</button> <button onclick="selectMix(2,${i})">選択2</button></li>`;
                     }
                 });
