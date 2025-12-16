@@ -1,0 +1,243 @@
+body {font-family: 'Hiragino Sans', 'Yu Gothic', Arial, sans-serif; margin: 20px; background:#f4f4f4;}
+h1 {color:#2c3e50; text-align:center;}
+h2, h3 {color:#34495e;}
+div {margin-bottom:20px; padding:15px; background:white; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,0.1);}
+button {margin:5px; padding:8px 12px; background:#3498db; color:white; border:none; border-radius:4px; cursor:pointer;}
+button:hover {background:#2980b9;}
+button:disabled {background:#bdc3c7; cursor:not-allowed;}
+ul {list-style:none; padding:0;}
+.main {display:flex; gap:20px;}
+.left, .right {flex:1;}
+.buttons {display:flex; justify-content:center; gap:10px; margin:20px 0; flex-wrap:wrap;}
+.stats {font-size:0.85em; color:#555;}
+.adventurer-img {
+    width: 60px;
+    height: 60px;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-right: 8px;
+    object-fit: contain;
+    display: inline-block;
+}
+.stat-icon {
+    width: 12px;
+    height: 12px;
+    vertical-align: middle;
+    margin: 0 2px;
+}
+.progress-bar {
+    width: 150px;
+    height: 2px;
+    background: #ddd;
+    border-radius: 1px;
+    overflow: hidden;
+    margin: 1px 0;
+    display: inline-block;
+    vertical-align: middle;
+}
+.progress-fill {
+    height: 100%;
+    border-radius: 1px;
+    transition: width 0.3s ease;
+}
+.mp-fill {background: #2196f3;}
+.exp-fill {background: #ff9800;}
+.hp-fill {background: #f44336;}
+.adventurer-card {
+    display:inline-block; width:200px; margin:8px; padding:10px;
+    background:#ecf0f1; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.15);
+    cursor:grab; user-select:none; transition:transform 0.2s, box-shadow 0.2s;
+}
+.adventurer-card:active {cursor:grabbing;}
+.adventurer-card:hover {transform:translateY(-4px); box-shadow:0 6px 12px rgba(0,0,0,0.2);}
+.adventurer-card.dragging {opacity:0.5; transform:rotate(5deg);}
+.quest-card {
+    margin:8px 0; padding:8px; background:#f9f9f9; border:2px solid #ddd; border-radius:8px;
+    min-height:80px; transition:border 0.3s;
+}
+.quest-card.side {
+    background: #f0f0f0;
+    color: #666;
+    border-color: #ccc;
+}
+.quest-card.kill { border-left: 4px solid #ff0000; }
+.quest-card.discovery { border-left: 4px solid #0000ff; }
+.quest-card.escort { border-left: 4px solid #00ff00; }
+.quest-card.fetch { border-left: 4px solid #ffff00; }
+.quest-card.defense { border-left: 4px solid #ff4500; background: #fff5ee; }
+.quest-card.training { border-left: 4px solid #9b59b6; background: #f5e6ff; }
+.quest-card.main { border-left: 4px solid #e67e22; background: #fef5e7; }
+.quest-card.dungeon { border-left: 4px solid #8e44ad; background: #f4ecf7; }
+.quest-card.trade { border-left: 4px solid #27ae60; background: #eafaf1; }
+.quest-card h3 {font-size: 1em; margin: 0 0 4px 0;}
+.quest-card p {font-size: 0.85em; margin: 2px 0;}
+.quest-card.drag-over {border:2px dashed #3498db; background:#e3f2fd;}
+.assigned-adventurer {
+    display:inline-block; margin:4px; padding:4px 8px;
+    background:#d4edda; border-radius:4px; font-size:0.8em;
+}
+.assigned-adventurer img {width:24px; height:auto; vertical-align:middle; margin-right:4px;}
+.cancel-btn {
+    font-size: 0.6em; background: #e74c3c; color: white; border: none; border-radius: 2px; cursor: pointer; padding: 1px 3px; margin-left: 4px;
+}
+.cancel-btn:hover {background: #c0392b;}
+.in-progress {color: #e74c3c; font-style: italic;}
+#eventModal, #shopModal, #charactersModal, #npcsModal, #battleModal, #facilitiesModal, #guildQuestsModal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+.modal-content {
+    background: white;
+    margin: 10% auto;
+    padding: 20px;
+    border-radius: 8px;
+    max-width: 600px;
+    max-height: 70vh;
+    overflow-y: auto;
+}
+#battleModal .modal-content { max-width: 1400px; max-height: 90vh; }
+.modal-buttons {
+    text-align: center;
+    margin-top: 10px;
+}
+.modal-buttons button {
+    margin: 5px;
+}
+.battle-section { margin-bottom: 20px; }
+.battle-section ul { list-style: none; padding: 0; }
+.battle-section li { margin: 10px 0; padding: 10px; background: #f9f9f9; border-radius: 4px; }
+.team-member { margin: 10px 0; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+.actions { margin-top: 5px; font-size: 0.9em; }
+.target-buttons button { margin: 2px; padding: 4px 8px; font-size: 0.8em; }
+.battle-enemies {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+}
+.battle-enemy {
+    background: #ffebee;
+    border: 2px solid #f44336;
+    border-radius: 8px;
+    padding: 15px;
+    text-align: center;
+    min-width: 140px;
+    box-shadow: 0 2px 6px rgba(244, 67, 54, 0.2);
+    font-weight: bold;
+    color: #d32f2f;
+    cursor: default;
+    transition: border-color 0.2s;
+    position: relative;
+}
+.battle-enemy.selectable {
+    cursor: pointer;
+    border-color: #2196f3;
+}
+.battle-enemy .progress-bar {
+    margin: 4px auto;
+    display: block;
+    width: 100%;
+    max-width: 120px;
+}
+.enemy-img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 8px;
+    border-radius: 8px;
+}
+.battle-team {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+}
+.team-member {
+    flex: none;
+    min-width: 180px;
+    max-width: 220px;
+    margin: 5px;
+    padding: 15px;
+    border: 2px solid #2196f3;
+    border-radius: 8px;
+    background: #e3f2fd;
+    box-shadow: 0 2px 6px rgba(33, 150, 243, 0.2);
+    text-align: center;
+    position: relative;
+}
+.team-member .adventurer-card {
+    margin-bottom: 8px;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    padding: 0;
+    cursor: default;
+}
+.team-member .adventurer-card:hover {
+    transform: none;
+    box-shadow: none;
+}
+.actions {
+    font-size: 0.85em;
+}
+#battleLog {
+    max-height: 250px;
+    overflow-y: auto;
+    background: #fafafa;
+    padding: 12px;
+    border-radius: 6px;
+    border-left: 4px solid #9e9e9e;
+    font-family: monospace;
+    font-size: 0.9em;
+    line-height: 1.4;
+    margin: 10px 0;
+}
+.battle-section h3 {
+    margin-bottom: 12px;
+    text-align: center;
+    color: #2c3e50;
+}
+.battle-top {
+    text-align: center;
+    margin: 10px 0;
+}
+.damage-popup {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff0000;
+    font-weight: bold;
+    font-size: 50px;
+    pointer-events: none;
+    z-index: 10;
+    animation: damageFade 0.8s ease-out forwards;
+}
+@keyframes damageFade {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translateY(-30px);
+    }
+}
+.char-nav {
+    text-align: center;
+    margin-bottom: 10px;
+}
+.char-nav button {
+    margin: 0 10px;
+}

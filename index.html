@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ギルドマスターゲーム - 完全修正版</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>ギルドマスター</h1>
+    <audio id="bgm" loop preload="auto">
+        <source src="bgm.mp3" type="audio/mpeg">
+        ブラウザがオーディオをサポートしていません。
+    </audio>
+    <div id="day"></div>
+    <div class="main">
+        <div class="left">
+            <div id="recruits"></div>
+            <div id="availableAdvs"></div>
+        </div>
+        <div class="right">
+            <div id="quests"></div>
+        </div>
+    </div>
+    <div class="buttons">
+        <button onclick="saveGame()">保存</button>
+        <button onclick="loadGame()">読み込み</button>
+        <button onclick="toggleShop()">店</button>
+        <button onclick="toggleCharacters()">キャラクター</button>
+        <button onclick="toggleNPCs()">NPC</button>
+        <button onclick="toggleFacilities()">ギルド施設</button>
+        <button onclick="toggleGuildQuests()">ギルドクエスト投稿</button>
+        <button onclick="playDay()">日終了 & 冒険者派遣</button>
+    </div>
+    <div id="eventModal">
+        <div class="modal-content">
+            <h2 id="modalTitle"></h2>
+            <div id="modalContent"></div>
+            <div class="modal-buttons">
+                <button id="prevBtn" onclick="prevPage()">前</button>
+                <span id="pageInfo"></span>
+                <button id="nextBtn" onclick="nextPage()">次</button>
+                <button onclick="closeModal()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="shopModal">
+        <div class="modal-content">
+            <h2>店</h2>
+            <div id="shopContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeShop()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="charactersModal">
+        <div class="modal-content">
+            <h2>キャラクター</h2>
+            <div id="charactersContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeCharacters()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="npcsModal">
+        <div class="modal-content">
+            <h2>NPC</h2>
+            <div id="npcsContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeNPCs()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="battleModal">
+        <div class="modal-content">
+            <h2 id="battleTitle">防衛戦</h2>
+            <div id="battleContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeBattle()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="facilitiesModal">
+        <div class="modal-content">
+            <h2>ギルド施設</h2>
+            <div id="facilitiesContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeFacilities()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <div id="guildQuestsModal">
+        <div class="modal-content">
+            <h2>ギルドクエスト投稿</h2>
+            <div id="guildQuestsContent"></div>
+            <div class="modal-buttons">
+                <button onclick="closeGuildQuests()">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <script src="javascript.js"></script>
+</body>
+</html>
