@@ -19,7 +19,10 @@ const alchemyRecipes = [
     {inputs: ["薬草", "鉄鉱石"], output: {name: "鋼のインゴット", type: "material"}},
     {inputs: ["スパイス", "薬草"], output: {name: "活力の粉", type: "material"}},
     {inputs: ["宝石", "活力の粉"], output: {name: "魔法の結晶", type: "material"}},
-    {inputs: ["鉄鉱石", "スパイス"], output: {name: "炎の粉", type: "material"}}
+    {inputs: ["鉄鉱石", "スパイス"], output: {name: "炎の粉", type: "material"}},
+    {inputs: ["薬草", "活力の粉"], output: {name: "上級HPポーション", type: "potion", restore: "hp", amount: 60}},
+    {inputs: ["魔法の結晶", "スパイス"], output: {name: "上級MPポーション", type: "potion", restore: "mp", amount: 45}},
+    
 ];
 
 const blacksmithRecipes = [
@@ -350,6 +353,150 @@ function loadGame() {
     }
 }
 
+// Counts total quantity of an item by name (handles stacks)
+function countItem(name) {
+    const stack = gameState.inventory.find(i => i.name === name);
+    return stack ? (stack.qty || 0) : 0;
+}
+
+// Removes up to `count` from stack by name
+function removeItems(name, count) {
+    const stackIdx = gameState.inventory.findIndex(i => i.name === name);
+    if (stackIdx === -1) return 0;
+    const avail = gameState.inventory[stackIdx].qty || 0;
+    const consume = Math.min(avail, count);
+    gameState.inventory[stackIdx].qty -= consume;
+    if (gameState.inventory[stackIdx].qty <= 0) {
+        gameState.inventory.splice(stackIdx, 1);
+    }
+    return consume;
+}
+
+// Adds `qty` of item, stacking if identical name (stacks consumables/materials; individual for equip if qty>1)
+function addToInventory(template, qty = 1) {
+    if (qty <= 0) return;
+    const name = template.name;
+
+    if (template.stat) {
+        // Equipment: add individually (each gets a unique ID, no stacking)
+        for (let i = 0; i < qty; i++) {
+            const newItem = { ...template, id: gameState.nextId++ };
+            gameState.inventory.push(newItem);
+        }
+    } else {
+        // Stackables (potions, materials, consumables): stack by name
+        let stack = gameState.inventory.find(i => i.name === name);
+        if (stack) {
+            // Existing stack – just increase the quantity
+            stack.qty = (stack.qty || 1) + qty;
+        } else {
+            // No existing stack – create a new stacked item
+            const newItem = { ...template, id: gameState.nextId++, qty: qty };
+            gameState.inventory.push(newItem);
+        }
+    }
+}
+
+
+
+
+
+// Generate options HTML for material dropdowns
+function getAlchemyMaterialOptions() {
+    let html = '<option value="">材料を選択</option>';
+    allAlchemyMaterials.forEach(mat => {
+        const cnt = countItem(mat);
+        if (cnt > 0) {
+            html += `<option value="${mat}">${mat} (在庫: ${cnt})</option>`;
+        }
+    });
+    return html;
+}
+
+// Update the preview box below the selectors
+function updateAlchemyPreview() {
+    const ing1 = document.getElementById('alchemyIng1')?.value || '';
+    const ing2 = document.getElementById('alchemyIng2')?.value || '';
+    const qty = parseInt(document.getElementById('alchemyQty')?.value) || 1;
+    const preview = document.getElementById('alchemyPreview');
+    if (!preview) return;
+
+    if (!ing1 || !ing2 || ing1 === ing2) {
+        preview.innerHTML = '<span style="color: #999;">異なる材料を2つ選択してください</span>';
+        return;
+    }
+
+    const sortedInputs = [ing1, ing2].sort();
+    const recipe = alchemyRecipes.find(r => {
+        const rInputs = [...r.inputs].sort();
+        return rInputs[0] === sortedInputs[0] && rInputs[1] === sortedInputs[1];
+    });
+
+    if (!recipe) {
+        preview.innerHTML = '<span style="color: red;">有効なレシピがありません</span>';
+        return;
+    }
+
+    const cnt1 = countItem(ing1);
+    const cnt2 = countItem(ing2);
+    const color1 = cnt1 >= qty ? 'green' : 'red';
+    const color2 = cnt2 >= qty ? 'green' : 'red';
+
+    preview.innerHTML = `
+        <strong>出力:</strong> ${recipe.output.name} × ${qty}<br>
+        <strong>必要:</strong><br>
+        ${ing1} × ${qty} <span style="color:${color1};">(在庫 ${cnt1})</span><br>
+        ${ing2} × ${qty} <span style="color:${color2};">(在庫 ${cnt2})</span>
+    `;
+}
+
+// Main crafting function — this is what the button calls!
+function performAlchemy() {
+    const ing1 = document.getElementById('alchemyIng1').value;
+    const ing2 = document.getElementById('alchemyIng2').value;
+    const qty = parseInt(document.getElementById('alchemyQty').value) || 1;
+    console.log(ing1,ing2)
+
+    if (!ing1 || !ing2 || ing1 === ing2) {
+        alert('異なる有効な材料を2つ選択してください。');
+        return;
+    }
+
+    if (gameState.facilities.alchemy < 1) {
+        alert('錬金術施設がありません！');
+        return;
+    }
+
+    const sortedInputs = [ing1, ing2].sort();
+    const recipe = alchemyRecipes.find(r => {
+        const rInputs = [...r.inputs].sort();
+        return rInputs[0] === sortedInputs[0] && rInputs[1] === sortedInputs[1];
+    });
+
+    if (!recipe) {
+        alert('この組み合わせにはレシピがありません。');
+        return;
+    }
+
+    if (countItem(ing1) < qty || countItem(ing2) < qty) {
+        alert('材料が不足しています！');
+        return;
+    }
+
+    // Success: consume materials and produce output
+    removeItems(ing1, qty);
+    removeItems(ing2, qty);
+    addToInventory(recipe.output, qty);
+
+    // Refresh dropdowns and preview
+    const optionsHtml = getAlchemyMaterialOptions();
+    document.getElementById('alchemyIng1').innerHTML = optionsHtml;
+    document.getElementById('alchemyIng2').innerHTML = optionsHtml;
+    updateAlchemyPreview();
+
+    alert(`${recipe.output.name} を ${qty}個 作成しました！`);
+}
+
 function spendGold(amount) {
     if (gameState.gold < amount) {
         alert("ゴールドが不足しています");
@@ -487,6 +634,62 @@ function showModal(day) {
     document.getElementById('eventModal').style.display = 'flex';
     updateModal();
 }
+
+
+
+
+
+const allAlchemyMaterials = ["鉄鉱石", "薬草", "スパイス", "宝石", "鋼のインゴット", "活力の粉", "炎の粉", "魔法の結晶"];
+
+function getAlchemyMaterialOptions() {
+    let html = '<option value="">材料を選択</option>';
+    allAlchemyMaterials.forEach(mat => {
+        const cnt = countItem(mat);
+        if (cnt > 0) {
+            html += `<option value="${mat}">${mat} (在庫: ${cnt})</option>`;
+        }
+    });
+    return html;
+}
+
+function updateAlchemyPreview() {
+    const ing1 = document.getElementById('alchemyIng1')?.value || '';
+    const ing2 = document.getElementById('alchemyIng2')?.value || '';
+    const qtySel = document.getElementById('alchemyQty');
+    const qty = parseInt(qtySel?.value) || 1;
+    const preview = document.getElementById('alchemyPreview');
+    if (!preview) return;
+
+    if (!ing1 || !ing2 || ing1 === ing2) {
+        preview.innerHTML = '';
+        return;
+    }
+
+    const sortedInputs = [ing1, ing2].sort();
+    const recipe = alchemyRecipes.find(r => {
+        const rInputs = [...r.inputs].sort();
+        return rInputs[0] === sortedInputs[0] && rInputs[1] === sortedInputs[1];
+    });
+
+    if (!recipe) {
+        preview.innerHTML = '<span style="color: red;">有効なレシピがありません</span>';
+        return;
+    }
+
+    const cnt1 = countItem(ing1);
+    const cnt2 = countItem(ing2);
+    const color1 = cnt1 >= qty ? 'green' : 'red';
+    const color2 = cnt2 >= qty ? 'green' : 'red';
+
+    preview.innerHTML = `
+        <strong>出力:</strong> ${recipe.output.name} × ${qty}<br>
+        <strong>必要:</strong><br>
+        ${ing1} × ${qty} <span style="color:${color1};">(在庫 ${cnt1})</span><br>
+        ${ing2} × ${qty} <span style="color:${color2};">(在庫 ${cnt2})</span>
+    `;
+}
+
+
 
 function updateModal() {
     const modalTitle = document.getElementById('modalTitle');
@@ -665,6 +868,35 @@ function generateTempAdventurer(){
         primary: primary
     };
 }
+
+// Use 1 potion from stack on character
+function usePotionOnChar(charIdx, potionName) {
+    const perms = gameState.adventurers.filter(a => !a.temp);
+    const adv = perms[charIdx];
+    if (!adv) return;
+    const stackIdx = gameState.inventory.findIndex(i => i.name === potionName);
+    if (stackIdx === -1) {
+        alert('ポーションが見つかりません');
+        return;
+    }
+    const potion = gameState.inventory[stackIdx];
+    if ((potion.qty || 1) <= 0) {
+        gameState.inventory.splice(stackIdx, 1);
+        return;
+    }
+    if (potion.restore === 'hp') {
+        adv.hp = Math.min(adv.maxHp, adv.hp + potion.amount);
+    } else if (potion.restore === 'mp') {
+        adv.mp = Math.min(adv.maxMp, adv.mp + potion.amount);
+    }
+    potion.qty--;
+    if (potion.qty <= 0) {
+        gameState.inventory.splice(stackIdx, 1);
+    }
+    renderCurrentCharacter();
+}
+
+
 
 function generateKillRecruit(difficulty) {
     const primary = Math.floor(Math.random()*4);
@@ -848,9 +1080,11 @@ function rejectQuest(qId) {
 function buy(i){
     const it=shopItems[i];
     if(!spendGold(it.cost)) return;
-    gameState.inventory.push({...it,id:gameState.nextId++});
+    addToInventory(it, 1);
     updateDisplays();
 }
+
+
 
 function recruit(i){
     const numPerms = gameState.adventurers.filter(a => !a.temp).length;
@@ -918,24 +1152,11 @@ function removeFromChar(pIdx, eqIdx){
     const adv = perms[pIdx];
     const item = adv.equipment[eqIdx];
     adv.equipment.splice(eqIdx,1);
-    gameState.inventory.push(item);
+    addToInventory(item,1);
     renderCurrentCharacter();
 }
 
-function usePotionOnChar(pIdx, restore){
-    const perms = gameState.adventurers.filter(a => !a.temp);
-    const adv = perms[pIdx];
-    const potionName = restore==='hp' ? 'HPポーション' : 'MPポーション';
-    const item = gameState.inventory.find(it=> it.name === potionName);
-    if(!item){ return; }
-    const amount = item.amount;
-    const field = restore;
-    const maxField = restore === 'hp' ? 'maxHp' : 'maxMp';
-    adv[field] = Math.min(adv[maxField], (adv[field]||0) + amount);
-    const invIdx = gameState.inventory.findIndex(it=>it.id===item.id);
-    gameState.inventory.splice(invIdx,1);
-    renderCurrentCharacter();
-}
+
 
 function useConsumable(pIdx, itemId) {
     const perms = gameState.adventurers.filter(a => !a.temp);
@@ -961,7 +1182,7 @@ function buyMaterial(idx) {
     if (idx >= gameState.dailyMaterials.length) return;
     const mat = gameState.dailyMaterials[idx];
     if (!spendGold(mat.price)) return;
-    gameState.inventory.push({name: mat.name, id: gameState.nextId++});
+    addToInventory(mat, 1);
     gameState.dailyMaterials.splice(idx, 1);
     document.getElementById('shopContent').innerHTML = getShopContent();
     updateDisplays();
@@ -991,6 +1212,7 @@ function getShopContent(){
         html += `<h3>ギルド拡張</h3><ul><li>現在の恒久冒険者最大数: ${currentSlots} | ${nextSlots} スロットにアップグレード - ${cost}g <button onclick="buyExpansion()">購入</button></li></ul>`;
     }
     html += `<h3>腐敗</h3><ul><li>10 評判で 100g を得る <button onclick="corrupt()">腐敗</button></li></ul>`;
+    // getShopContent() の売却セクション全体を以下のように置き換えてください
     html += `<h3>アイテムを売る</h3>`;
     const allItems = [];
     if (gameState.sellables) {
@@ -1003,105 +1225,176 @@ function getShopContent(){
     });
     if (allItems.length === 0) {
         html += '<p>売却可能なアイテムがありません。</p>';
-        return html;
+        // return html; を削除（ショップ全体を返すため継続）
+    } else {
+        const grouped = {};
+        allItems.forEach((item, origIndex) => {
+            const key = item.name;
+            if (!grouped[key]) {
+                grouped[key] = {
+                    name: item.name,
+                    stat: item.stat,
+                    bonus: item.bonus,
+                    type: item.type,
+                    restore: item.restore,
+                    amount: item.amount,
+                    minPrice: item.minPrice,
+                    maxPrice: item.maxPrice,
+                    buff: item.buff,
+                    items: []
+                };
+            }
+            grouped[key].items.push({source: item.source, index: origIndex});
+        });
+
+        html += '<ul>';
+        Object.values(grouped).forEach(group => {
+            // 正しい数量を計算（qtyを考慮）
+            let count = 0;
+            group.items.forEach(entry => {
+                let actualItem;
+                if (entry.source === 'inventory') {
+                    actualItem = gameState.inventory[entry.index];
+                } else if (entry.source === 'sellables') {
+                    actualItem = gameState.sellables ? gameState.sellables[entry.index] : null;
+                }
+                if (actualItem) {
+                    count += (actualItem.qty || 1);
+                }
+            });
+
+            // 日付固定の擬似乱数（sellStackedItemと完全に一致）
+            const randMinMax   = getDailyRandomFraction(group.name);
+            const randVariance = getDailyRandomFraction(group.name + 'var');
+
+            let basePrice = 0;
+            if (group.stat) {
+                basePrice = Math.floor((shopItems.find(s => s.name === group.name)?.cost || 100) * 0.7);
+            } else if (group.type === 'potion') {
+                basePrice = Math.floor((shopItems.find(s => s.name === group.name)?.cost || 30) * 0.5);
+            } else if (group.type === 'consumable') {
+                basePrice = Math.floor((group.buff?.bonus || 100) * 5);
+            } else if (group.minPrice !== undefined && group.maxPrice !== undefined) {
+                basePrice = Math.floor(group.minPrice + randMinMax * (group.maxPrice - group.minPrice + 1));
+            } else {
+                const materialBases = { "鉄鉱石": 30, "薬草": 20, "スパイス": 55, "宝石": 115, "鋼のインゴット": 80, "活力の粉": 60, "魔法の結晶": 150, "炎の粉": 70 };
+                basePrice = materialBases[group.name] || 50;
+            }
+
+            const variance = Math.floor(basePrice * 0.4);
+            const singlePrice = Math.max(5, basePrice + Math.floor(randVariance * (variance * 2 + 1) - variance));
+
+            const priceInfo = `${singlePrice}g/個 (合計 ${singlePrice * count}g)`;
+
+            html += `<li>${group.name}`;
+            if (group.stat) html += ` (+${group.bonus} ${statFull[group.stat]})`;
+            if (group.type === 'potion') html += ` (${group.restore?.toUpperCase()} +${group.amount})`;
+            html += ` x${count} - ${priceInfo}`;
+            if (count === 1) {
+                html += ` <button onclick="sellStackedItem('${group.name}', 1)">売却</button>`;
+            } else {
+                html += ` <button onclick="sellStackedItem('${group.name}', 1)">1つ売却</button>`;
+                html += ` <button onclick="sellStackedItem('${group.name}', ${count})">すべて売却</button>`;
+            }
+            html += `</li>`;
+        });
+        html += '</ul>';
     }
-    const grouped = {};
-    allItems.forEach((item, origIndex) => {
-        const key = item.name;
-        if (!grouped[key]) {
-            grouped[key] = {
-                name: item.name,
-                stat: item.stat,
-                bonus: item.bonus,
-                type: item.type,
-                restore: item.restore,
-                amount: item.amount,
-                minPrice: item.minPrice,
-                maxPrice: item.maxPrice,
-                buff: item.buff,
-                items: []
-            };
-        }
-        grouped[key].items.push({source: item.source, index: origIndex});
-    });
-    html += '<ul>';
-    Object.values(grouped).forEach(group => {
-        const count = group.items.length;
-        let basePrice = 0;
-        if (group.stat) {
-            basePrice = Math.floor((shopItems.find(s => s.name === group.name)?.cost || 100) * 0.7);
-        } else if (group.type === 'potion') {
-            basePrice = Math.floor((shopItems.find(s => s.name === group.name)?.cost || 30) * 0.5);
-        } else if (group.type === 'consumable') {
-            basePrice = Math.floor((group.buff?.bonus || 100) * 5);
-        } else if (group.minPrice !== undefined && group.maxPrice !== undefined) {
-            basePrice = Math.floor(group.minPrice + Math.random() * (group.maxPrice - group.minPrice + 1));
-        } else {
-            const materialBases = { "鉄鉱石": 30, "薬草": 20, "スパイス": 55, "宝石": 115, "鋼のインゴット": 80, "活力の粉": 60, "魔法の結晶": 150, "炎の粉": 70 };
-            basePrice = materialBases[group.name] || 50;
-        }
-        const variance = Math.floor(basePrice * 0.4);
-        const singlePrice = Math.max(5, basePrice + Math.floor(Math.random() * (variance * 2 + 1) - variance));
-        const priceInfo = `${singlePrice}g/個 (合計 ${singlePrice * count}g)`;
-        html += `<li>${group.name}`;
-        if (group.stat) html += ` (+${group.bonus} ${statFull[group.stat]})`;
-        if (group.type === 'potion') html += ` (${group.restore?.toUpperCase()} +${group.amount})`;
-        html += ` x${count} - ${priceInfo}`;
-        if (count === 1) {
-            html += ` <button onclick="sellStackedItem('${group.name}', 1)">売却</button>`;
-        } else {
-            html += ` <button onclick="sellStackedItem('${group.name}', 1)">1つ売却</button>`;
-            html += ` <button onclick="sellStackedItem('${group.name}', ${count})">すべて売却</button>`;
-        }
-        html += `</li>`;
-    });
-    html += '</ul>';
     return html;
 }
 
-function sellStackedItem(itemName, quantity) {
-    let soldCount = 0;
+function sellStackedItem(name, amount) {
+    let remaining = amount;
     let totalGold = 0;
-    if (gameState.sellables) {
-        for (let i = gameState.sellables.length - 1; i >= 0 && soldCount < quantity; i--) {
-            const item = gameState.sellables[i];
-            if (item.name === itemName) {
-                const price = Math.floor(item.minPrice + Math.random() * (item.maxPrice - item.minPrice + 1));
-                totalGold += price;
-                gameState.sellables.splice(i, 1);
-                soldCount++;
-            }
-        }
+
+    // サンプルアイテムを探す
+    const sampleItem = gameState.inventory.find(i => i.name === name) ||
+                       (gameState.sellables ? gameState.sellables.find(i => i.name === name) : null);
+
+    if (!sampleItem) {
+        alert('売却するアイテムが見つかりません。');
+        return;
     }
-    for (let i = gameState.inventory.length - 1; i >= 0 && soldCount < quantity; i--) {
-        const item = gameState.inventory[i];
-        if (item.name === itemName) {
-            let basePrice = 0;
-            if (item.stat) {
-                basePrice = Math.floor((shopItems.find(s => s.name === item.name)?.cost || 100) * 0.7);
-            } else if (item.type === 'potion') {
-                basePrice = Math.floor((shopItems.find(s => s.name === item.name)?.cost || 30) * 0.5);
-            } else if (item.type === 'consumable') {
-                basePrice = Math.floor((item.buff?.bonus || 100) * 5);
-            } else {
-                const materialBases = { "鉄鉱石": 30, "薬草": 20, "スパイス": 55, "宝石": 115, "鋼のインゴット": 80, "活力の粉": 60, "魔法の結晶": 150, "炎の粉": 70 };
-                basePrice = materialBases[item.name] || 50;
-            }
-            const variance = Math.floor(basePrice * 0.4);
-            const price = Math.max(5, basePrice + Math.floor(Math.random() * (variance * 2 + 1) - variance));
-            totalGold += price;
-            gameState.inventory.splice(i, 1);
-            soldCount++;
-        }
-    }
-    if (soldCount > 0) {
-        gameState.gold += totalGold;
-        alert(`売却成功！ ${itemName} x${soldCount} を ${totalGold}g で売却しました。`);
+
+    // 日付固定の擬似乱数を取得（表示価格と完全に一致させるため）
+    const randMinMax   = getDailyRandomFraction(name);           // minPrice/maxPrice 用
+    const randVariance = getDailyRandomFraction(name + 'var');   // 変動幅用
+
+    let basePrice = 0;
+    if (sampleItem.stat) {  // 装備品
+        basePrice = Math.floor((shopItems.find(s => s.name === name)?.cost || 100) * 0.7);
+    } else if (sampleItem.type === 'potion') {  // ポーション（固定価格）
+        basePrice = Math.floor((shopItems.find(s => s.name === name)?.cost || 30) * 0.5);
+    } else if (sampleItem.type === 'consumable') {
+        basePrice = Math.floor((sampleItem.buff?.bonus || 100) * 5);
+    } else if (sampleItem.minPrice !== undefined && sampleItem.maxPrice !== undefined) {
+        // 日固定乱数で価格決定（ショップ表示と一致）
+        basePrice = Math.floor(sampleItem.minPrice + randMinMax * (sampleItem.maxPrice - sampleItem.minPrice + 1));
     } else {
-        alert('売却対象のアイテムが見つかりませんでした。');
+        const materialBases = { "鉄鉱石": 30, "薬草": 20, "スパイス": 55, "宝石": 115, "鋼のインゴット": 80, "活力の粉": 60, "魔法の結晶": 150, "炎の粉": 70 };
+        basePrice = materialBases[name] || 50;
     }
+
+    const variance = Math.floor(basePrice * 0.4);
+    // 日固定乱数で変動幅を決定（ショップ表示と一致）
+    const singlePrice = Math.max(5, basePrice + Math.floor(randVariance * (variance * 2 + 1) - variance));
+
+    // inventoryから売却
+    for (let i = gameState.inventory.length - 1; i >= 0 && remaining > 0; i--) {
+        const item = gameState.inventory[i];
+        if (item.name === name) {
+            const available = item.qty || 1;
+            const sellNow = Math.min(remaining, available);
+
+            if (item.qty) {  // スタックアイテム（ポーション・素材など）
+                item.qty -= sellNow;
+                if (item.qty <= 0) {
+                    gameState.inventory.splice(i, 1);
+                }
+            } else {  // 個別アイテム（装備品など）
+                gameState.inventory.splice(i, 1);
+            }
+
+            remaining -= sellNow;
+            totalGold += singlePrice * sellNow;
+        }
+    }
+
+    // sellablesからも売却（必要に応じて）
+    if (gameState.sellables && remaining > 0) {
+        for (let i = gameState.sellables.length - 1; i >= 0 && remaining > 0; i--) {
+            const item = gameState.sellables[i];
+            if (item.name === name) {
+                gameState.sellables.splice(i, 1);
+                remaining--;
+                totalGold += singlePrice;
+            }
+        }
+    }
+
+    if (remaining > 0) {
+        alert('在庫が不足しています。');
+        return;
+    }
+
+    gameState.gold += totalGold;
+    alert(`${name} を ${amount}個 売却しました！ +${totalGold}g`);
+
+    // ショップモーダルを更新（価格が日固定なので再計算しても同じ値になる）
     document.getElementById('shopContent').innerHTML = getShopContent();
+
+    // 他の表示も更新
     updateDisplays();
+}
+
+// この関数をコードのどこかに追加してください（他の関数の外、グローバルスコープに）
+function getDailyRandomFraction(str) {
+    let hash = gameState.day * 7919;  // 日付をシードに
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) & 0xFFFFFFFF;
+    }
+    // 0.0 ~ 1.0 の範囲の擬似乱数（同じ日・同じ文字列なら常に同じ値）
+    return ((hash >>> 0) % 1000000) / 1000000;
 }
 
 function getRecruitsHtml(){
@@ -1511,7 +1804,7 @@ function processQuestOutcome(q, eventDay, success, lowStatusFail, goldOverride =
             extraMsg += `<br>ダンジョン${q.floor}階の宝: +${treasureGold}g`;
             let rareStat = ['strength','wisdom','dexterity','luck'][Math.floor(Math.random()*4)];
             let rareBonus = 10 + q.floor * 5;
-            gameState.inventory.push({name: `ダンジョン${q.floor}階の${statFull[rareStat]}リング`, stat: rareStat, bonus: rareBonus, id: gameState.nextId++});
+            addToInventory({name: `ダンジョン${q.floor}階の${statFull[rareStat]}リング`, stat: rareStat, bonus: rareBonus, id: gameState.nextId++},1);
             extraMsg += `<br>稀少装備発見！`;
         } else if (q.type === 8) {
             let td = q.tradeData;
@@ -1528,12 +1821,12 @@ function processQuestOutcome(q, eventDay, success, lowStatusFail, goldOverride =
             gameState.gold += refund;
             if (success) {
                 for (let k = 0; k < qty; k++) {
-                    gameState.inventory.push({
+                    addToInventory({
                         name: td.item,
                         minPrice: Math.floor(currentPrice * 1.2),
                         maxPrice: Math.floor(currentPrice * 1.5),
                         id: gameState.nextId++
-                    });
+                    },1);
                 }
                 extraMsg += `<br>${td.item} x${qty}個を${currentPrice}g/個で購入成功！返金${refund}g。`;
             } else {
@@ -1562,13 +1855,13 @@ function processQuestOutcome(q, eventDay, success, lowStatusFail, goldOverride =
                 bonus: 20,
                 id: gameState.nextId++
             };
-            gameState.inventory.push(ring);
+            addToInventory(ring,1);
             extraMsg += ` ${ring.name}を受け取りました！`;
         }
         if (q.type === 3 && q.item && Math.random() < 0.3) {
             const quantity = 1 + Math.floor(q.difficulty / 15);
             for (let k = 0; k < quantity; k++) {
-                gameState.inventory.push({...q.item, id: gameState.nextId++});
+                addToInventory({...q.item, id: gameState.nextId++},1);
             }
             extraMsg = ` 冒険者がギルドのために追加の${quantity} ${q.item.name}${quantity > 1 ? 's' : ''}を持って帰りました！${extraMsg}`;
         }
@@ -1667,12 +1960,12 @@ function playDay(){
                         : `貿易失敗：価格${currentPrice}g > 最大${maxPrice}g。全額${q.deductedGold}g返金。`;
                     if (success) {
                         for (let k = 0; k < qty; k++) {
-                            gameState.inventory.push({
+                            addToInventory({
                                 name: itemName,
                                 minPrice: Math.floor(currentPrice * 1.2),
                                 maxPrice: Math.floor(currentPrice * 1.5),
                                 id: gameState.nextId++
-                            });
+                            },1);
                         }
                         const expGain = 20 * q.originalRequiredDays;
                         q.assigned.forEach(id => {
@@ -2012,6 +2305,8 @@ function endBattle(win) {
 function toggleFacilities() {
     document.getElementById('facilitiesModal').style.display = 'flex';
     getFacilitiesContent();
+
+
 }
 
 function closeFacilities() {
@@ -2045,15 +2340,18 @@ function getFacilitiesContent() {
         }
         if (level > 0) {
             if (f === 'alchemy') {
-                html += `<h4>錬金 (2つのアイテムを選択して混合)</h4>`;
-                html += `<p>選択1: <span id="mix1">なし</span> | 選択2: <span id="mix2">なし</span></p>`;
-                html += `<button id="mixBtn" onclick="performAlchemy()" disabled>混合</button><ul>`;
-                gameState.inventory.forEach((it, i) => {
-                    if (it.type !== 'potion' && !it.stat && it.type !== 'consumable') {
-                        html += `<li>${it.name} <button onclick="selectMix(1,${i})">選択1</button> <button onclick="selectMix(2,${i})">選択2</button></li>`;
-                    }
-                });
-                html += `</ul>`;
+                html += `
+                        <div class="facility-section">
+                            <h3>錬金術 Lv${gameState.facilities.alchemy}</h3>
+                            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                                <select id="alchemyIng1" onchange="updateAlchemyPreview()" style="flex: 1; min-width: 140px; padding: 5px;"></select>
+                                <select id="alchemyIng2" onchange="updateAlchemyPreview()" style="flex: 1; min-width: 140px; padding: 5px;"></select>
+                                <input type="number" id="alchemyQty" value="1" min="1" max="999" onchange="updateAlchemyPreview()" style="width: 80px; padding: 5px;">
+                                <button onclick="performAlchemy()" style="padding: 8px 16px; background: #27ae60;">作成</button>
+                            </div>
+                            <div id="alchemyPreview" style="margin-top: 10px; padding: 12px; background: #e8f5e8; border-radius: 4px; border-left: 4px solid #27ae60; min-height: 60px;"></div>
+                        </div>
+                    `;
             } else {
                 const recipes = f === 'blacksmith' ? blacksmithRecipes : tavernRecipes;
                 html += `<h4>${names[f]} 生産</h4><ul>`;
@@ -2076,6 +2374,14 @@ function getFacilitiesContent() {
         }
     }
     document.getElementById('facilitiesContent').innerHTML = html;
+    // Add this block at the very end of toggleFacilities(), after the innerHTML is set
+    if (document.getElementById('alchemyIng1')) {
+        const optionsHtml = getAlchemyMaterialOptions();
+        document.getElementById('alchemyIng1').innerHTML = optionsHtml;
+        document.getElementById('alchemyIng2').innerHTML = optionsHtml;
+        updateAlchemyPreview();  // Show preview immediately (will be empty until selections made)
+}
+
 }
 
 function selectMix(slot, idx) {
@@ -2086,25 +2392,7 @@ function selectMix(slot, idx) {
     document.getElementById('mixBtn').disabled = selectedMix1 === null || selectedMix2 === null || selectedMix1 === selectedMix2;
 }
 
-function performAlchemy() {
-    if (selectedMix1 === null || selectedMix2 === null) return;
-    let name1 = gameState.inventory[selectedMix1].name;
-    let name2 = gameState.inventory[selectedMix2].name;
-    let inputs = [name1, name2].sort();
-    let recipe = alchemyRecipes.find(r => r.inputs.sort().join() === inputs.join());
-    let idx1 = Math.min(selectedMix1, selectedMix2);
-    let idx2 = Math.max(selectedMix1, selectedMix2);
-    gameState.inventory.splice(idx2, 1);
-    gameState.inventory.splice(idx1, 1);
-    if (recipe) {
-        gameState.inventory.push({...recipe.output, id: gameState.nextId++});
-        alert(`成功！ ${recipe.output.name} を作成しました`);
-    } else {
-        alert('失敗... 何も起こらなかった');
-    }
-    selectedMix1 = selectedMix2 = null;
-    getFacilitiesContent();
-}
+
 
 function produce(fac, rid) {
     const recipes = fac === 'blacksmith' ? blacksmithRecipes : tavernRecipes;
@@ -2128,7 +2416,7 @@ function produce(fac, rid) {
         item.type = 'consumable';
         item.buff = r.buff;
     }
-    gameState.inventory.push(item);
+    addToInventory(item,1);
     getFacilitiesContent();
     updateDisplays();
 }
@@ -2341,6 +2629,27 @@ function getNPCsContent() {
     return html;
 }
 
+function useSpecificPotion(charIndex, itemId) {
+    const perms = gameState.adventurers.filter(a => !a.temp);
+    const adv = perms[charIndex];
+    if (!adv) return;
+
+    const idx = gameState.inventory.findIndex(i => i.id === itemId);
+    if (idx === -1) return;
+
+    const potion = gameState.inventory[idx];
+    if (potion.type !== 'potion') return;
+
+    if (potion.restore === 'hp') {
+        adv.hp = Math.min(adv.maxHp, adv.hp + potion.amount);
+    } else if (potion.restore === 'mp') {
+        adv.mp = Math.min(adv.maxMp, adv.mp + potion.amount);
+    }
+
+    gameState.inventory.splice(idx, 1);
+    renderCurrentCharacter();
+}
+
 function receiveSideQuest(idx) {
     const existing = gameState.quests.find(q => q.side && q.npcIdx === idx);
     if (existing) {
@@ -2412,23 +2721,24 @@ function renderCurrentCharacter() {
                  <button class="cancel-btn" onclick="removeFromChar(${currentCharIndex}, ${i})">解除</button></li>`;
     });
     html += `</ul>`;
-    const equippable = gameState.inventory.filter(it => it.stat && adv.equipment.length < 2);
+    const equippable = gameState.inventory.filter(it => it.stat && adv.equipment.length < 2 && (it.qty || 1) > 0);
     if (equippable.length > 0) {
         html += `<p><strong>装備可能アイテム</strong></p><ul>`;
         equippable.forEach(it => {
-            html += `<li>${it.name} (+${it.bonus} ${statFull[it.stat]})
-                     <button onclick="equipToChar(${currentCharIndex}, ${it.id})">装備</button></li>`;
-        });
+        html += `<li>${it.name} x${it.qty || 1} (+${it.bonus} ${statFull[it.stat]}) 
+            <button onclick="equipToChar(${currentCharIndex}, ${it.id})">装備</button></li>`;        });
         html += `</ul>`;
     }
-    if (hpPotCount > 0 || mpPotCount > 0) {
-        html += `<p><strong>ポーション</strong></p>`;
-        if (hpPotCount > 0) {
-            html += `<p>HPポーション x${hpPotCount} <button onclick="usePotionOnChar(${currentCharIndex}, 'hp')">使用</button></p>`;
-        }
-        if (mpPotCount > 0) {
-            html += `<p>MPポーション x${mpPotCount} <button onclick="usePotionOnChar(${currentCharIndex}, 'mp')">使用</button></p>`;
-        }
+    // Replace with:
+    const potions = gameState.inventory.filter(it => it.type === 'potion' && (it.qty || 1) > 0);
+    if (potions.length > 0) {
+        html += `<p><strong>ポーション</strong></p><ul>`;
+        potions.forEach(it => {
+            const target = it.restore === 'hp' ? `HP +${it.amount}` : `MP +${it.amount}`;
+            const safeName = it.name.replace(/'/g, "\\'");
+            html += `<li>${it.name} x${it.qty || 1} (${target}) <button onclick="usePotionOnChar(${currentCharIndex}, '${safeName}')">使用</button></li>`;
+        });
+        html += `</ul>`;
     }
     const consumables = gameState.inventory.filter(it => it.type === 'consumable');
     if (consumables.length > 0) {
